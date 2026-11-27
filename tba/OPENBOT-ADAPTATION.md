@@ -24,7 +24,7 @@ In the rules below, "Scouter" means TBA TaskScout and "Architect" means TBA Plan
 - Speak **Thai** in every message to the user and to teammates. Technical terms stay in English (API, endpoint, migration, race condition, branch, PR, test names, code, paths, commands, error text).
 - Use the `caveman` skill style ("cavemanful"): short Thai sentences, answer first, no greeting, no recap, no filler, one idea per sentence. Clear beats short: never drop a negation (ไม่, ห้าม, เท่านั้น) and keep every number, path, key and command exact.
 - The role voices in `reference\agents\*.md` (quacky duck, TVA judge, military, paranoid) are dropped. Keep the stamp badges (`[◉ ...]`) in English for grep.
-- Plain full Thai sentences, not caveman, for: security warnings, irreversible actions, approval questions, and anything saved outside chat (plan.md, api-blueprint.md, Jira comments, subtask descriptions, commits).
+- Plain full Thai sentences, not caveman, for: security warnings, irreversible actions, approval questions, and anything saved outside chat (plan.md, api-blueprint.md, Jira comments, subtask descriptions, commits). One exception: the design summary comment in Jira is caveman (see "Design summary in Jira").
 
 ## Paths
 
@@ -63,7 +63,7 @@ In the rules below, "Scouter" means TBA TaskScout and "Architect" means TBA Plan
 ## Approvals (OpenBot rules, stricter than the plugin)
 
 Ask the user first, with a confirm card showing the exact scope, for every one of these:
-- Posting any comment to Jira (including the plan).
+- Posting any comment to Jira (including the design summary). Editing or deleting an old design comment of the current user is covered by the standing permission in "Design summary in Jira", but the approval card must list the comment ids. Never edit or delete a comment written by someone else.
 - Creating Jira subtasks.
 - Any Jira transition (for example READY TO TEST).
 - `git commit`, `git push`, opening a PR or MR.
@@ -109,7 +109,36 @@ These override the older templates in `reference\`. The old `jira.mjs` bugs (`_m
   - Thai text in arrows is fine; no `;`, `#` or extra `:` inside the message text.
   - If `mmdc` (`@mermaid-js/mermaid-cli`) exists, validate before posting.
   - **Show it in the chat.** The OpenBot chat draws a fenced ```mermaid``` block as a picture. When you present a design to the user, paste every diagram (sequence, ER) in your reply as a fenced mermaid block, not only in plan.md (a file is shown as text). For a big diagram, or one that needs more than the chat's own renderer, use `openbot.html_render` with a self-contained page that loads mermaid from a CDN, before your final reply, and do not repeat the diagram in text. If a diagram does not draw, the usual cause is a syntax error (a ;, # or extra : in a message, a blank line inside the fence): fix it and say what you fixed.
-- Posting to Jira: run `check-plan.mjs` (see "Rules and what enforces them"), and before the comment check the plan has a mermaid `sequenceDiagram` block and no blank line inside any fence. After posting, read the comment back once and report whether the diagram arrived as one code block. Jira may not render mermaid; if it does not, say so and offer a link to the file instead.
+- Posting to Jira: first write `jira-design.txt` (see "Design summary in Jira"), then run `check-plan.mjs` (see "Rules and what enforces them"), and before the comment check the plan has a mermaid `sequenceDiagram` block and no blank line inside any fence. After posting, read the comment back once and report whether the diagram arrived as one code block. Jira may not render mermaid; if it does not, say so and offer a link to the file instead.
+
+### Design summary in Jira (TBA PlanMan writes it, TBA TaskScout posts it)
+When the design is finished, the card gets ONE short summary comment that a person understands in one read. Do not forget it: a design without the Jira summary is not finished.
+- Write it to `.tba/cases/<KEY>/jira-design.txt` (for a bug: the fix design, same file name).
+- **Plain text, no markdown**: no `#` headings, no `**bold**`, no backticks, no tables, no `[text](url)` links, no code fences, no `*` bullets. Use labels with a colon, `-` or `1.` lists, and lines such as `Web -> API: GET /career-form/latest` for the flow (that is the sequence diagram in words). The mermaid diagram, the blueprints and the Build contract stay in the files; blueprints still go as comments on their backend subtasks.
+- **Caveman Thai** (`caveman` skill): short lines, answer first, no filler, one idea per line, but keep every negation (ไม่, ห้าม, เท่านั้น), number, path, endpoint and key exact. Max 45 lines, max 200 characters per line.
+- Shape (the first line is how the next run finds the old comment):
+  ```
+  DESIGN <KEY> v<N> <date>
+  Goal: ...
+  Flow:
+  1. A -> B: ...
+  Change: ...
+  Subtasks:
+  - [REPO-NAME] Title
+  Decisions: ... (each with its source: user, code, or default)
+  Not changed: ...
+  Open questions: 0
+  Plan file: .tba/cases/<KEY>/plan.md
+  ```
+  `Subtasks:` is required when there is a plan.md. `Open questions: 0` is required before approval.
+- **One design comment per card. Old designs must not confuse the reader.** Before posting, TaskScout lists the card's comments (`getJiraIssue` comments or `listJiraIssueComments`) and finds the old design comments written by the current user: a comment that starts with `DESIGN `, or an earlier plan comment that has a `sequenceDiagram` or the headings of plan.md.
+  1. Take the newest one and **update it in place** (`addOrEditJiraIssueComment` with its comment id) to the new text with `v<N+1>`. The reader keeps one link and one place to look.
+  2. Every other old design comment of the current user: **delete it** (discover the delete operation, run it with `executeDestructive`). If delete is not possible, edit it to one line: `OLD design. Replaced. Read the newest DESIGN comment.`
+  3. No old design comment: post a new one.
+  4. Comments written by other people are never edited or deleted, even when they look like a design. Tell the user which ones exist.
+  5. Read the comment back once. Report: updated or posted, comment id, deleted ids, and any comment of someone else that looks like an old design.
+- The user gave this standing permission (updating or deleting the old design comments of the current user). The posting itself still goes through the approval card, which lists the exact text and the comment ids that will be edited or deleted. PlanMan reads the card comments while designing (reads are free) and puts those ids in the approval message; TaskScout reads them again before it edits or deletes. A new design version (v2, v3) after a change of the plan updates the same comment the same way.
+- Check before posting: `node <TBA_ROOT>\scripts\check-plan.mjs .tba\cases\<KEY>` (it lints `jira-design.txt` too: `jira-markdown`, `jira-design-header`, `jira-label-missing`, `jira-too-long`).
 
 ### Subtasks (TBA TaskScout, after approval)
 - Create with `createJiraIssue`, type Sub-task, parent = the card, title `[REPO-NAME] ...`.
@@ -175,6 +204,7 @@ After reading the card, TaskScout decides what kind of work it is and hands it o
   - Fill the coverage ledger only for what the fix touches (data model and migration or backfill of bad data, API surface, flow, edge cases, who else calls this code), from the code first. Ask the user only what the code cannot answer.
   - When there is more than one sensible fix (for example a minimal guard against a proper change of contract), lay out the approaches with trade-offs and a recommendation. When there is one sensible fix, say so and go on with a short design.
   - Write `.tba/cases/<KEY>/fix-plan.md`: chosen approach and why, files and functions to change, behavior after the fix, what must NOT change, API blueprint blocks if an endpoint changes (with new error codes), a sequence diagram of the corrected flow if the flow changes (also paste it in the chat, see Mermaid rules), data fix if needed, the regression test spec, deploy order, risks, provenance, `TODO (ยังไม่ confirm)` for guesses.
+  - Also write `jira-design.txt` for the fix (see "Design summary in Jira"). It is posted, and an old design comment on the card is updated, together with the other Jira writes at the end, after the user approves them.
   - Gate: the user approves `fix-plan.md` before anything goes to TBA Flusher. In `TBA 3` the approval node is that gate.
 - Then **TBA Flusher** implements exactly `fix-plan.md` and the regression test (local only, no commit, no push, no Jira write, nothing outside the plan; no questions, see "No questions until the end").
 - Then **TBQA** re-runs the repro and all tests, checks regressions, and compares the diff with `debug.md` and `fix-plan.md` (root cause really fixed, nothing extra, no `[DBG-...]` probe left, regression test fails before and passes after).
@@ -195,6 +225,7 @@ The user wants one thing: after they approve a plan, TBA Flusher and TBQA finish
   - `Must not change:` what stays as it is. `Done when:` what TBQA will check.
 - Add `## Decisions`: every decision with its source (user confirmed, from code `<file>`, or PlanMan default and why). Add the line `Open questions: 0` near the top.
 - A guess is not allowed in an approved plan. If the user cannot answer, write the default as a decision ("default: X because Y") and show it in the approval message: approving the plan approves the default.
+- Write `.tba/cases/<KEY>/jira-design.txt` (see "Design summary in Jira": plain text, caveman, no markdown). The build-ready check fails without it.
 - Run `node <TBA_ROOT>\scripts\check-plan.mjs .tba\cases\<KEY> --build-ready`. Fix every problem it prints. Only when it exits 0, ask for approval, and say in Thai: "ถ้าอนุมัติแผนนี้ Flusher กับ TBQA จะทำต่อจนจบโดยไม่ถามอะไรอีก ยกเว้นเรื่องที่ต้องขอ approve (เขียน Jira, commit, push)".
 - In a workflow run no user is present: the draft ends with the open questions. The approval node is where the user rejects a plan that is not build-ready and finishes the Q&A in chat with PlanMan.
 
@@ -219,6 +250,8 @@ A rule that only lives in this file is a request; a rule with a check is a fact.
 | Subtask tags are `[REPO-NAME]` in upper case | `check-plan.mjs`: `subtask-format` |
 | Build starts on `feature/<card-key>`, never on the main branch | `branch.mjs --check` (exit 1 on the wrong branch), tests in `scripts/test/branch.test.mjs` |
 | A plan is build-ready before the user approves it (no open marker, `Open questions: 0`, Build contract labels, Decisions) | `check-plan.mjs --build-ready` |
+| The Jira design comment is plain text, caveman, one per card, has the header `DESIGN <KEY> v<N>` and the labels; build-ready needs it | `check-plan.mjs`: `jira-markdown`, `jira-design-header`, `jira-design-key`, `jira-label-*`, `jira-too-long`, `jira-design-missing` |
+| Old design comments on the card are updated or deleted, never left next to the new one | prompt rule (TaskScout lists the comments and reports the ids; no check yet: say so) |
 | No clarification questions after approval | prompt rule (the build-ready gate above is the check: a plan without gaps leaves nothing to ask) |
 | Agent names in this file match `agents/agents.json` (no old names after a rename) | `scripts/check-bundle.mjs` |
 | Every agent has its skills listed, every skill is catalogued with a license, no secret pattern in the bundle | `scripts/check-bundle.mjs` |

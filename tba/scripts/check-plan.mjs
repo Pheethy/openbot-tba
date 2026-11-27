@@ -6,6 +6,8 @@
 //
 // --build-ready: the gate before the user approves a plan. It fails while the plan still has an open question or
 // lacks what TBA Flusher and TBQA need to finish without asking anyone (see "No questions until the end" in OPENBOT-ADAPTATION.md).
+// jira-design.txt (the plain-text caveman design summary that is posted to Jira) is linted whenever it exists and
+// is required by --build-ready (see "Design summary in Jira").
 //
 // A case dir is .tba/cases/<KEY>. Exit codes: 0 clean | 1 problems found | 2 bad usage.
 // Every message names the file, the line, the rule id and the fix. No dependencies.
@@ -157,10 +159,48 @@ function checkBuildReady(file, text, kind) {
   }
 }
 
+// ---- the Jira design comment (jira-design.txt): plain text, caveman, one per card
+const JIRA_LABELS = ['Goal', 'Flow', 'Change', 'Decisions', 'Not changed', 'Open questions', 'Plan file'];
+const MD_TELLS = [
+  [/^\s{0,3}#{1,6}\s/, 'a markdown heading (#)'],
+  [/\*\*[^*\n]+\*\*|__[^_\n]+__/, 'bold (** or __)'],
+  [/`/, 'a backtick'],
+  [/^\s*\|.*\|\s*$/, 'a table row (|)'],
+  [/\]\([^)]*\)/, 'a markdown link [text](url)'],
+  [/^\s*>\s/, 'a quote (>)'],
+  [/^\s*[*+]\s+\S/, 'a * or + bullet (use - or 1.)'],
+];
+
+function checkJiraDesign(file, text, { key, needSubtasks }) {
+  const lines = text.split('\n');
+  const first = lines.findIndex((l) => l.trim());
+  const m = first >= 0 ? /^DESIGN\s+([A-Z][A-Z0-9]*-\d+)\s+v(\d+)\b/.exec(lines[first].trim()) : null;
+  if (!m) add(file, first + 1, 'jira-design-header', 'the first line must be "DESIGN <KEY> v<N> <date>"; the next run finds the old comment by it', 'start with e.g. "DESIGN RTRCDS-1234 v1 2026-11-27"');
+  else if (key && m[1] !== key) add(file, first + 1, 'jira-design-key', `the header says ${m[1]} but the case is ${key}`, 'write the card key of this case');
+  lines.forEach((l, i) => {
+    for (const [re, what] of MD_TELLS) if (re.test(l)) { add(file, i + 1, 'jira-markdown', `markdown in a Jira comment: ${what}`, 'plain text only: labels with a colon, "-" or "1." lists, "A -> B: message" lines for the flow'); break; }
+    if (l.length > 200) add(file, i + 1, 'jira-line-long', `line is ${l.length} chars (max 200)`, 'caveman: one short idea per line');
+  });
+  if (lines.filter((l) => l.trim()).length > 45) add(file, 0, 'jira-too-long', 'more than 45 lines: this is a summary, not the plan', 'keep the summary; the detail stays in plan.md');
+  const need = needSubtasks ? [...JIRA_LABELS.slice(0, 3), 'Subtasks', ...JIRA_LABELS.slice(3)] : JIRA_LABELS;
+  for (const label of need) {
+    const re = new RegExp('^\\s*' + label.replace(' ', '\\s+') + '\\s*:\\s*(.*)$', 'i');
+    const i = lines.findIndex((l) => re.test(l));
+    if (i < 0) add(file, 0, 'jira-label-missing', `missing the line "${label}:"`, `add "${label}: ..." (a short caveman line, or a list under it)`);
+    else if (!re.exec(lines[i])[1].trim() && !/^\s*(?:[-]|\d+[.)])\s+\S/.test(lines.slice(i + 1).find((x) => x.trim()) || '')) add(file, i + 1, 'jira-label-empty', `"${label}:" has no value`, 'write the value on the same line or as a list below it');
+  }
+  if (buildReady) {
+    const q = lines.findIndex((l) => /^\s*Open\s+questions\s*:/i.test(l));
+    if (q >= 0 && !/^\s*Open\s+questions\s*:\s*0\s*$/i.test(lines[q])) add(file, q + 1, 'jira-open-questions', 'the design comment must say "Open questions: 0"', 'close every question first, then write 0');
+    lines.forEach((l, i) => { if (OPEN_MARKER.test(l)) add(file, i + 1, 'open-marker', 'open marker in the Jira design comment', 'replace it with a decision'); });
+  }
+}
+
 // ---- dispatch
 function checkFile(file) {
   const name = path.basename(file).toLowerCase();
   const text = read(file);
+  if (name === 'jira-design.txt') { const k = path.basename(path.dirname(path.resolve(file))); return checkJiraDesign(file, text, { key: /^[A-Z][A-Z0-9]*-\d+$/.test(k) ? k : '', needSubtasks: fs.existsSync(path.join(path.dirname(file), 'plan.md')) }); }
   if (/blueprint/.test(name)) return checkBlueprint(file, text);
   if (name === 'plan.md') { checkMermaid(file, text, { requireSequence: true }); checkSubtasks(file, text); if (buildReady) checkBuildReady(file, text, 'plan'); return; }
   if (name === 'fix-plan.md') { checkMermaid(file, text, { requireSequence: false }); if (buildReady) checkBuildReady(file, text, 'fix'); return; }
@@ -173,6 +213,8 @@ for (const t of targets) {
   if (fs.statSync(t).isDirectory()) {
     const names = ['plan.md', 'fix-plan.md', 'sequence.md', 'api-blueprint.md'].filter((n) => fs.existsSync(path.join(t, n)));
     if (!names.some((n) => n === 'plan.md' || n === 'fix-plan.md')) { add(t, 0, 'case-empty', 'the case folder has neither plan.md nor fix-plan.md', 'write the plan first'); continue; }
+    if (fs.existsSync(path.join(t, 'jira-design.txt'))) names.push('jira-design.txt');
+    else if (buildReady) add(path.join(t, 'jira-design.txt'), 0, 'jira-design-missing', 'no jira-design.txt: the design summary for the Jira comment is part of finishing the design', 'write jira-design.txt (OPENBOT-ADAPTATION.md, "Design summary in Jira")');
     for (const n of names) checkFile(path.join(t, n));
   } else checkFile(t);
 }

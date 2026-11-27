@@ -23,11 +23,22 @@ const GOOD_BP = [
   '//RESP:', '{', '  "id": 12, "fiscal_year": 2026, "status": "Launched"', '}', '```', '',
 ].join('\n');
 
+const GOOD_JIRA = [
+  'DESIGN RTRCDS-1 v1 2026-11-27', 'Goal: หน้า web ดึงฟอร์มล่าสุดของ user',
+  'Flow:', '1. Web -> API: GET /career-form/latest/:user_id', '2. API -> Web: 200 ฟอร์ม หรือ 404 ถ้าไม่มี',
+  'Change: เพิ่ม endpoint latest ใน planning, ปรับเมนูใน web', 'Subtasks:', '- [HC-MY-CAREER-API-PLANNING] เพิ่ม endpoint latest', '- [HC-MY-CAREER-WEB] ปรับเมนู',
+  'Decisions: base main (ผู้ใช้ยืนยัน), ไม่แก้ list endpoint (default: เล็กสุด)', 'Not changed: list endpoint, schema ตาราง',
+  'Open questions: 0', 'Plan file: .tba/cases/RTRCDS-1/plan.md', '',
+].join('\n');
+
 function run(files, extra = []) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-plan-'));
-  for (const [n, c] of Object.entries(files)) fs.writeFileSync(path.join(dir, n), c);
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'check-plan-')), 'RTRCDS-1');
+  fs.mkdirSync(dir);
+  // a build-ready case also needs its Jira design summary, unless the test gives its own (or null to leave it out)
+  if (extra.includes('--build-ready') && !('jira-design.txt' in files)) files = { 'jira-design.txt': GOOD_JIRA, ...files };
+  for (const [n, c] of Object.entries(files)) if (c !== null) fs.writeFileSync(path.join(dir, n), c);
   const r = spawnSync(process.execPath, [script, dir, '--json', ...extra], { encoding: 'utf8' });
-  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(path.dirname(dir), { recursive: true, force: true });
   return { code: r.status, problems: r.stdout.trim().startsWith('[') ? JSON.parse(r.stdout) : [], raw: r.stdout + r.stderr };
 }
 const rules = (r) => r.problems.map((p) => p.rule);
@@ -166,4 +177,48 @@ test('build-ready: fix-plan.md uses one contract for the whole fix', () => {
   const ok = run({ 'fix-plan.md': fix }, BR);
   assert.equal(ok.code, 0, ok.raw);
   assert.ok(rules(run({ 'fix-plan.md': fix.replace(/## Build contract[\s\S]*?## Decisions/, '## Decisions') }, BR)).includes('contract-missing'));
+});
+
+// ---------- the Jira design comment (jira-design.txt): plain text, caveman, short, one per card
+const jira = (t, extra = BR) => run({ 'plan.md': READY_PLAN, 'jira-design.txt': t }, extra);
+
+test('jira-design: a plain caveman summary passes, with and without --build-ready', () => {
+  assert.equal(jira(GOOD_JIRA).code, 0, jira(GOOD_JIRA).raw);
+  assert.equal(jira(GOOD_JIRA, []).code, 0);
+});
+
+test('REAL PAST MISTAKE: the whole markdown plan pasted into Jira as the design comment is refused', () => {
+  const r = jira(READY_PLAN);
+  assert.ok(rules(r).includes('jira-markdown'));
+  assert.ok(rules(r).includes('jira-design-header'));
+  for (const bad of ['## Flow', '**Goal:** x', 'ใช้ `GET /x`', '| a | b |', '[doc](http://x)', '> quote', '* bullet']) {
+    assert.ok(rules(jira(GOOD_JIRA.replace('Change: เพิ่ม endpoint latest ใน planning, ปรับเมนูใน web', bad))).includes('jira-markdown'), `not refused: ${bad}`);
+  }
+});
+
+test('jira-design: the first line names the card, and the card must be this case', () => {
+  assert.ok(rules(jira(GOOD_JIRA.replace('DESIGN RTRCDS-1 v1', 'ออกแบบ RTRCDS-1'))).includes('jira-design-header'));
+  assert.ok(rules(jira(GOOD_JIRA.replace('DESIGN RTRCDS-1 v1', 'DESIGN RTRCDS-2 v1'))).includes('jira-design-key'));
+});
+
+test('jira-design: every label is required and needs a value; Subtasks only when there is a plan.md', () => {
+  for (const label of ['Goal', 'Flow', 'Change', 'Subtasks', 'Decisions', 'Not changed', 'Open questions', 'Plan file']) {
+    const kept = GOOD_JIRA.split('\n').filter((l) => !l.startsWith(label + ':')).join('\n');
+    assert.ok(jira(kept, []).problems.some((p) => p.rule === 'jira-label-missing' && p.message.includes(`"${label}:"`)), `label not required: ${label}`);
+  }
+  assert.ok(rules(jira(GOOD_JIRA.replace('Goal: หน้า web ดึงฟอร์มล่าสุดของ user', 'Goal:'), [])).includes('jira-label-empty'));
+  const fixOnly = run({ 'fix-plan.md': '# x\n', 'jira-design.txt': GOOD_JIRA.split('\n').filter((l) => !/^Subtasks:|^- \[/.test(l)).join('\n') }, []);
+  assert.ok(!rules(fixOnly).includes('jira-label-missing'), fixOnly.raw);
+});
+
+test('jira-design: it is a summary: 45 lines and 200 chars per line at most', () => {
+  assert.ok(rules(jira(GOOD_JIRA + Array.from({ length: 40 }, (_, i) => `- extra ${i}`).join('\n'), [])).includes('jira-too-long'));
+  assert.ok(rules(jira(GOOD_JIRA.replace('Goal: ', 'Goal: ' + 'ก'.repeat(210)), [])).includes('jira-line-long'));
+});
+
+test('jira-design: build-ready needs the file, "Open questions: 0" and no open marker in it', () => {
+  assert.ok(rules(run({ 'plan.md': READY_PLAN, 'jira-design.txt': null }, BR)).includes('jira-design-missing'));
+  assert.equal(run({ 'plan.md': READY_PLAN }).code, 0, 'the normal check does not require the file');
+  assert.ok(rules(jira(GOOD_JIRA.replace('Open questions: 0', 'Open questions: 2'))).includes('jira-open-questions'));
+  assert.ok(rules(jira(GOOD_JIRA.replace('Goal: ', 'Goal: TBD '))).includes('open-marker'));
 });

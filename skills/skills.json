@@ -16,7 +16,7 @@
       "purpose": "Design conversation for TBA PlanMan: read the card and repo first, fill a 5-area coverage ledger, ask only what the code cannot answer, offer approaches, write plan.md.",
       "source": "adapted from the brainstorming skill of https://github.com/obra/superpowers and merged with the 5-phase checklist of the TBA design command",
       "license": "MIT, Copyright (c) 2025 Jesse Vincent (text in skills/tba-brainstorming/references/superpowers-LICENSE.txt)",
-      "testedRevision": 5,
+      "testedRevision": 6,
       "licenseStatus": "verified"
     },
     {
