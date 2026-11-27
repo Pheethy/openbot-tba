@@ -32,7 +32,7 @@
       "from": "route",
       "agentKey": "planman",
       "fields": {
-        "task": "Convene the Pre-Build Trial for the card in the intake handoff. No user is present in this run, so do not wait for answers: draft the files from the card and repo context and mark every guess with TODO (ยังไม่ confirm). Follow the Team conventions in OPENBOT-ADAPTATION.md and the values in TEAM-PROFILE.md: plan.md with a required mermaid sequence diagram, api-blueprint.md in the team // ENDPOINT pattern with realistic RESP read from the real entities, sequence.md, and the test personas. End your answer with the open questions and the proposed subtasks in the [REPO-NAME] Title format, saying which blueprint goes to which backend subtask. Do not post to Jira and do not create subtasks."
+        "task": "Convene the Pre-Build Trial for the card in the intake handoff. No user is present in this run, so do not wait for answers: draft the files from the card and repo context and mark every guess with TODO (ยังไม่ confirm). Follow the Team conventions in OPENBOT-ADAPTATION.md and the values in TEAM-PROFILE.md: plan.md with a required mermaid sequence diagram, api-blueprint.md in the team // ENDPOINT pattern with realistic RESP read from the real entities, sequence.md, and the test personas. End your answer with the open questions and the proposed subtasks in the [REPO-NAME] Title format, saying which blueprint goes to which backend subtask. Do not post to Jira and do not create subtasks. Run check-plan.mjs with --build-ready on the case folder and report its result: while it fails, the plan still has open questions, so list them first."
       },
       "branch": "no"
     },
@@ -41,7 +41,7 @@
       "kind": "approval",
       "from": "design",
       "fields": {
-        "question": "ตรวจ plan.md และ subtask ที่เสนอแล้ว: อนุมัติให้โพสต์ plan เป็นคอมเมนต์ใน Jira และสร้าง subtask ตามรายการหรือไม่? (ถ้ายังมีคำถามค้าง ให้ปฏิเสธแล้วคุยกับ TBA PlanMan ต่อในแชทของเขา)"
+        "question": "ตรวจ plan.md และ subtask ที่เสนอแล้ว: อนุมัติให้โพสต์ plan เป็นคอมเมนต์ใน Jira และสร้าง subtask ตามรายการหรือไม่? (ถ้ายังมีคำถามค้าง ให้ปฏิเสธแล้วคุยกับ TBA PlanMan ต่อในแชทของเขา) (หลังอนุมัติ TBA Flusher กับ TBQA จะทำต่อจนจบโดยไม่ถามอะไรอีก ถ้าแผนยังไม่ผ่าน check-plan --build-ready หรือยังมีคำถามค้าง ให้ปฏิเสธ)"
       }
     },
     {
@@ -86,7 +86,7 @@
       "branch": "yes",
       "agentKey": "planman",
       "fields": {
-        "task": "Design the fix for the diagnosis in BugsJaeger's handoff and .tba/cases/<KEY>/debug.md. Follow your role prompt, the tba-brainstorming skill and the Debug flow section of OPENBOT-ADAPTATION.md. No user is present in this run, so do not wait for answers: run the repro once to confirm it still fails, fill the coverage ledger for what the fix touches from the code, lay out the approaches with trade-offs and a recommendation if there is more than one sensible fix, and write .tba/cases/<KEY>/fix-plan.md (chosen approach, files and functions, behavior after, what must not change, API blueprint blocks if an endpoint changes, sequence diagram if the flow changes, data fix if needed, regression test spec, deploy order, risks, provenance, TODO (ยังไม่ confirm) for guesses). Do not re-investigate the root cause; if the evidence does not hold, say so and state SENT BACK. Do not write the fix, do not commit or push, do not write to Jira. End with the open questions, the approaches with your recommendation, and a handoff block for TBA Flusher."
+        "task": "Design the fix for the diagnosis in BugsJaeger's handoff and .tba/cases/<KEY>/debug.md. Follow your role prompt, the tba-brainstorming skill and the Debug flow section of OPENBOT-ADAPTATION.md. No user is present in this run, so do not wait for answers: run the repro once to confirm it still fails, fill the coverage ledger for what the fix touches from the code, lay out the approaches with trade-offs and a recommendation if there is more than one sensible fix, and write .tba/cases/<KEY>/fix-plan.md (chosen approach, files and functions, behavior after, what must not change, API blueprint blocks if an endpoint changes, sequence diagram if the flow changes, data fix if needed, regression test spec, deploy order, risks, provenance, TODO (ยังไม่ confirm) for guesses, plus a Build contract and Decisions section). Run check-plan.mjs with --build-ready on the case folder and list the open questions first if it fails. Do not re-investigate the root cause; if the evidence does not hold, say so and state SENT BACK. Do not write the fix, do not commit or push, do not write to Jira. End with the open questions, the approaches with your recommendation, and a handoff block for TBA Flusher."
       }
     },
     {
@@ -94,7 +94,7 @@
       "kind": "approval",
       "from": "bplan",
       "fields": {
-        "question": "ตรวจ fix-plan.md ที่ TBA PlanMan ออกแบบ (แนวทางที่แนะนำ, ไฟล์ที่จะแก้, สิ่งที่ห้ามเปลี่ยน, regression test): อนุมัติให้ TBA Flusher ลงมือแก้ตามแผนนี้หรือไม่? ถ้ามีคำถามค้างหรืออยากเลือกแนวทางอื่น ให้ปฏิเสธแล้วคุยกับ TBA PlanMan ต่อในแชทของเขา"
+        "question": "ตรวจ fix-plan.md ที่ TBA PlanMan ออกแบบ (แนวทางที่แนะนำ, ไฟล์ที่จะแก้, สิ่งที่ห้ามเปลี่ยน, regression test): อนุมัติให้ TBA Flusher ลงมือแก้ตามแผนนี้หรือไม่? ถ้ามีคำถามค้างหรืออยากเลือกแนวทางอื่น ให้ปฏิเสธแล้วคุยกับ TBA PlanMan ต่อในแชทของเขา (หลังอนุมัติ TBA Flusher กับ TBQA จะทำต่อจนจบโดยไม่ถามอะไรอีก ถ้าแผนยังไม่ผ่าน check-plan --build-ready หรือยังมีคำถามค้าง ให้ปฏิเสธ)"
       }
     },
     {
@@ -103,7 +103,7 @@
       "from": "bok",
       "agentKey": "flusher",
       "fields": {
-        "task": "Implement the fix from .tba/cases/<KEY>/fix-plan.md (design by TBA PlanMan, approved by the user) in the context of debug.md. FIRST put the repo on feature/<bug-key-lower> with branch.mjs and confirm it with --check (OPENBOT-ADAPTATION.md, Build, Branch first); write no file before that passes. The fix plan is a contract: change only what it lists, add the regression test, and stop with a question if more seems needed. Confirm the regression test failed before the fix and passes after, run the repo's tests, and make sure no [DBG-...] probe is left. Local only: do not commit, push or touch Jira. End with a handoff block for TBQA."
+        "task": "Implement the fix from .tba/cases/<KEY>/fix-plan.md (design by TBA PlanMan, approved by the user) in the context of debug.md. FIRST put the repo on feature/<bug-key-lower> with branch.mjs and confirm it with --check (OPENBOT-ADAPTATION.md, Build, Branch first); write no file before that passes. The fix plan is a contract: change only what it lists, add the regression test, and if more seems needed, do not ask anyone: follow the Build contract, record any unforeseen choice as an assumption in the handoff, and stop only on a hard stop (OPENBOT-ADAPTATION.md, section No questions until the end). Confirm the regression test failed before the fix and passes after, run the repo's tests, and make sure no [DBG-...] probe is left. Local only: do not commit, push or touch Jira. End with a handoff block for TBQA."
       }
     },
     {

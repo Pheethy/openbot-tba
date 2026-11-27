@@ -2,7 +2,10 @@
 // Lints a TBA case (plan.md, fix-plan.md, sequence.md, api-blueprint.md) against the team conventions of
 // OPENBOT-ADAPTATION.md, so that a rule is enforced by a check instead of by a sentence an agent can skip.
 //
-//   node check-plan.mjs <case-dir | file ...> [--repo-prefix hc-my-career-] [--json]
+//   node check-plan.mjs <case-dir | file ...> [--repo-prefix hc-my-career-] [--build-ready] [--json]
+//
+// --build-ready: the gate before the user approves a plan. It fails while the plan still has an open question or
+// lacks what TBA Flusher and TBQA need to finish without asking anyone (see "No questions until the end" in OPENBOT-ADAPTATION.md).
 //
 // A case dir is .tba/cases/<KEY>. Exit codes: 0 clean | 1 problems found | 2 bad usage.
 // Every message names the file, the line, the rule id and the fix. No dependencies.
@@ -12,10 +15,11 @@ import path from 'node:path';
 
 const args = process.argv.slice(2);
 const asJson = args.includes('--json');
+const buildReady = args.includes('--build-ready');
 const pIdx = args.indexOf('--repo-prefix');
 const prefix = pIdx >= 0 ? (args[pIdx + 1] || '') : '';
 const targets = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--repo-prefix');
-if (!targets.length) { console.error('usage: node check-plan.mjs <case-dir | file ...> [--repo-prefix <prefix>] [--json]'); process.exit(2); }
+if (!targets.length) { console.error('usage: node check-plan.mjs <case-dir | file ...> [--repo-prefix <prefix>] [--build-ready] [--json]'); process.exit(2); }
 
 const problems = [];
 const add = (file, line, rule, message, fix) => problems.push({ file, line, rule, message, fix });
@@ -108,12 +112,58 @@ function checkSubtasks(file, text) {
   }
 }
 
+// ---- build-ready gate: nothing may be left to ask after the user approves
+const CONTRACT_LABELS = ['Repo', 'Branch', 'Base', 'Repo state', 'Files', 'Behavior', 'Tests', 'Commands', 'Must not change', 'Done when'];
+const OPEN_MARKER = /TODO\s*\(ยังไม่\s*confirm|\bTBD\b|\?\?\?/i;
+const labelRe = (l) => new RegExp('^\\s*(?:[-*]\\s*)?\\**' + l.replace(' ', '\\s+') + '\\**\\s*:\\**\\s*(.*)$', 'i');
+
+function sectionRange(lines, re) {
+  const h = lines.findIndex((l) => /^##\s/.test(l) && re.test(l));
+  if (h < 0) return null;
+  let e = lines.length;
+  for (let i = h + 1; i < lines.length; i++) if (/^##\s/.test(lines[i])) { e = i; break; }
+  return [h, e];
+}
+
+function checkBuildReady(file, text, kind) {
+  const lines = text.split('\n');
+  lines.forEach((l, i) => { if (OPEN_MARKER.test(l)) add(file, i + 1, 'open-marker', `an open point is still in the plan ("${l.trim().slice(0, 60)}")`, 'ask the user now and write the answer, or write the default as a decision that the user approves with the plan'); });
+  if (!lines.some((l) => /^\s*(?:[-*]\s*)?\**Open questions\**\s*:\**\s*0\b/i.test(l))) add(file, 1, 'open-questions-line', 'the line "Open questions: 0" is missing', 'when every question is answered, write "Open questions: 0" near the top; if it is not 0, do not ask for approval yet');
+  if (!sectionRange(lines, /decisions|provenance/i)) add(file, 1, 'decisions-missing', 'there is no "Decisions" (or Provenance) section', 'list every decision with its source: user confirmed, from code <file>, or PlanMan default (reason)');
+
+  const sec = sectionRange(lines, /build contract/i);
+  if (!sec) { add(file, 1, 'contract-missing', 'there is no "Build contract" section', 'add "## Build contract" with one "### [REPO-NAME] Title" block per subtask (a fix plan: the section itself) holding ' + CONTRACT_LABELS.join(', ')); return; }
+  const [from, to] = sec;
+  const blocks = [];
+  for (let i = from + 1; i < to; i++) if (/^###\s/.test(lines[i])) blocks.push({ head: lines[i], start: i, end: to });
+  blocks.forEach((b, k) => { b.end = k + 1 < blocks.length ? blocks[k + 1].start : to; });
+  const units = blocks.length ? blocks : [{ head: lines[from], start: from, end: to }];
+  for (const u of units) {
+    const body = lines.slice(u.start + 1, u.end);
+    for (const label of CONTRACT_LABELS) {
+      const idx = body.findIndex((l) => labelRe(label).test(l));
+      if (idx < 0) { add(file, u.start + 1, 'contract-label-missing', `"${u.head.replace(/^#+\s*/, '').slice(0, 50)}": the label "${label}:" is missing`, `write "${label}:" with a concrete value (the builder cannot ask the user)`); continue; }
+      const same = labelRe(label).exec(body[idx])[1].trim();
+      const next = body.slice(idx + 1).find((l) => l.trim() !== '');
+      const hasNext = next && !/^\s*(?:[-*]\s*)?\**[A-Za-z ]+\**\s*:/.test(next) && !/^#/.test(next);
+      if (!same && !hasNext) add(file, u.start + idx + 2, 'contract-label-empty', `"${label}:" has no value`, 'write the real value, not an empty label');
+    }
+  }
+  if (kind === 'plan') {
+    const subs = [];
+    const h = lines.findIndex((l) => /^#{2,3}\s+.*subtask/i.test(l));
+    if (h >= 0) for (let i = h + 1; i < lines.length && !/^#{1,3}\s/.test(lines[i]); i++) { const m = /^\s*(?:[-*]|\d+[.)])\s+`?(\[[A-Z0-9][A-Z0-9-]*\])/.exec(lines[i]); if (m) subs.push(m[1]); }
+    for (const tag of subs) if (!blocks.some((b) => b.head.includes(tag))) add(file, from + 1, 'contract-subtask-missing', `the subtask ${tag} has no "### ${tag} ..." block in the Build contract`, 'add one block per proposed subtask');
+  }
+}
+
 // ---- dispatch
 function checkFile(file) {
   const name = path.basename(file).toLowerCase();
   const text = read(file);
   if (/blueprint/.test(name)) return checkBlueprint(file, text);
-  if (name === 'plan.md') { checkMermaid(file, text, { requireSequence: true }); return checkSubtasks(file, text); }
+  if (name === 'plan.md') { checkMermaid(file, text, { requireSequence: true }); checkSubtasks(file, text); if (buildReady) checkBuildReady(file, text, 'plan'); return; }
+  if (name === 'fix-plan.md') { checkMermaid(file, text, { requireSequence: false }); if (buildReady) checkBuildReady(file, text, 'fix'); return; }
   if (name === 'sequence.md') return checkMermaid(file, text, { requireSequence: true });
   return checkMermaid(file, text, { requireSequence: false });
 }

@@ -106,3 +106,64 @@ test('REAL PAST MISTAKE: the typos of the team example blueprint are caught, and
   const ok = run({ 'plan.md': GOOD_PLAN, 'api-blueprint.md': fixed });
   assert.equal(ok.code, 0, ok.raw);
 });
+
+// ---------- build-ready gate (--build-ready): no question may be left after the user approves
+const LABELS = ['Repo: hc-my-career-api-planning', 'Branch: feature/<key-lower>', 'Base: main', 'Repo state: clean, no unshipped sibling branch', 'Files: internal/handler/career_form.go (add GetLatest)', 'Behavior: GET returns the latest form; 404 when none', 'Tests: TestGetLatest_NotFound, TestGetLatest_OK', 'Commands: go test ./...', 'Must not change: existing list endpoint', 'Done when: both tests pass and the blueprint matches'];
+const contract = (head, labels = LABELS) => [`### ${head}`, ...labels.map((l) => `- **${l.split(':')[0]}:**${l.slice(l.indexOf(':') + 1)}`), ''].join('\n');
+const READY_PLAN = GOOD_PLAN.replace('# KEY-1 — Pre-Build Trial\n', '# KEY-1 — Pre-Build Trial\n\nOpen questions: 0\n') +
+  '\n## Build contract\n\n' + contract('[HC-MY-CAREER-API-PLANNING] เพิ่ม endpoint latest') + contract('[HC-MY-CAREER-WEB] ปรับเมนู') +
+  '\n## Decisions\n\n- Base branch main: จากโค้ด (ผู้ใช้ยืนยัน)\n';
+const BR = ['--build-ready'];
+
+test('build-ready: a complete plan passes, and the same plan passes the normal check too', () => {
+  const r = run({ 'plan.md': READY_PLAN }, BR);
+  assert.equal(r.code, 0, r.raw);
+  assert.equal(run({ 'plan.md': READY_PLAN }).code, 0);
+});
+
+test('REAL PAST MISTAKE: a plan with no Build contract (what PlanMan wrote before) is not build-ready', () => {
+  const r = run({ 'plan.md': GOOD_PLAN }, BR);
+  assert.equal(r.code, 1);
+  assert.ok(rules(r).includes('contract-missing'));
+  assert.ok(rules(r).includes('open-questions-line'));
+  assert.equal(run({ 'plan.md': GOOD_PLAN }).code, 0, 'the normal check must stay unchanged');
+});
+
+test('build-ready: an open marker (TODO ยังไม่ confirm, TBD, ???) blocks approval and names the line', () => {
+  for (const bad of ['TODO (ยังไม่ confirm) ชื่อ field', 'TBD', 'ใช้ index อะไร ???']) {
+    const r = run({ 'plan.md': READY_PLAN.replace('Base: main', `Base: ${bad}`).replace('**Base:** main', `**Base:** ${bad}`) }, BR);
+    assert.ok(rules(r).includes('open-marker'), `not rejected: ${bad}`);
+    assert.ok(r.problems.find((p) => p.rule === 'open-marker').line > 0);
+  }
+});
+
+test('build-ready: "Open questions: 0" is required and a non-zero count is refused', () => {
+  assert.ok(rules(run({ 'plan.md': READY_PLAN.replace('Open questions: 0', 'Open questions: 2') }, BR)).includes('open-questions-line'));
+});
+
+test('build-ready: every contract label is required per subtask and must have a value', () => {
+  for (const label of ['Repo', 'Branch', 'Base', 'Repo state', 'Files', 'Behavior', 'Tests', 'Commands', 'Must not change', 'Done when']) {
+    const kept = LABELS.filter((l) => !l.startsWith(label + ':'));
+    const plan = READY_PLAN.replace(contract('[HC-MY-CAREER-API-PLANNING] เพิ่ม endpoint latest'), contract('[HC-MY-CAREER-API-PLANNING] เพิ่ม endpoint latest', kept));
+    const r = run({ 'plan.md': plan }, BR);
+    assert.ok(r.problems.some((p) => p.rule === 'contract-label-missing' && p.message.includes(`"${label}:"`)), `label not required: ${label}`);
+  }
+  const empty = READY_PLAN.replace('- **Tests:** TestGetLatest_NotFound, TestGetLatest_OK', '- **Tests:**');
+  assert.ok(rules(run({ 'plan.md': empty }, BR)).includes('contract-label-empty'));
+});
+
+test('build-ready: a proposed subtask without its own contract block is refused', () => {
+  const plan = READY_PLAN.replace(contract('[HC-MY-CAREER-WEB] ปรับเมนู'), '');
+  assert.ok(rules(run({ 'plan.md': plan }, BR)).includes('contract-subtask-missing'));
+});
+
+test('build-ready: the Decisions section is required', () => {
+  assert.ok(rules(run({ 'plan.md': READY_PLAN.replace('## Decisions', '## Notes') }, BR)).includes('decisions-missing'));
+});
+
+test('build-ready: fix-plan.md uses one contract for the whole fix', () => {
+  const fix = '# KEY-9 fix\n\nOpen questions: 0\n\n## Build contract\n\n' + LABELS.map((l) => `- **${l.split(':')[0]}:**${l.slice(l.indexOf(':') + 1)}`).join('\n') + '\n\n## Decisions\n\n- fix approach: PlanMan default (smallest change)\n';
+  const ok = run({ 'fix-plan.md': fix }, BR);
+  assert.equal(ok.code, 0, ok.raw);
+  assert.ok(rules(run({ 'fix-plan.md': fix.replace(/## Build contract[\s\S]*?## Decisions/, '## Decisions') }, BR)).includes('contract-missing'));
+});

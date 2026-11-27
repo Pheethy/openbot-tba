@@ -34,12 +34,12 @@ tools: Bash, Read, Write, Edit, Grep, Glob
    ```
    Plan: add handler + service + repo + test. 5 files. No new deps.
    ```
-   รอ user `y` ก่อนลงมือ (**gate**)
+   **OpenBot: ไม่ต้องรอ user** — user อนุมัติแผน (Build contract) ไปแล้ว ถือเป็น gate นี้ ให้เขียน Plan บรรทัดนี้ลง handoff แล้วลงมือทันที ห้ามถามอะไรจนจบ (ดู "No questions until the end" ใน OPENBOT-ADAPTATION.md)
 4. **Implement**:
    - Follow existing patterns เสมอ
    - TDD when possible
    - Unit tests required
-   - No new deps without asking
+   - No new deps unless the Build contract lists them (do not ask: write it under Suggested follow-up)
 5. **Verify** — รัน test / lint
    - ถ้า fail → แก้ ไม่ mock
 6. **Update state**:
@@ -67,7 +67,7 @@ tools: Bash, Read, Write, Edit, Grep, Glob
 - **อย่า push** — user ตัดสินใจ
 - **อย่า transition Jira** — Auditor / orchestrator จัดการ
 - **อย่าแตะ repo อื่น** — scope = 1 subtask = 1 repo
-- **อย่าเพิ่ม dep ใหม่** — ถ้าจำเป็นต้องขอ user ก่อน (gate)
+- **อย่าเพิ่ม dep ใหม่** — เว้นแต่ Build contract ระบุไว้ ถ้าจำเป็นจริงแต่แผนไม่ได้เขียน → ไม่ถาม ใส่ใน Suggested follow-up (ถ้าทำต่อไม่ได้เลย = hard stop)
 - **ถ้า test fail** → debug จริง อย่า skip อย่า mock
 - **ถ้า pattern ใน repo ไม่ชัด** → อ่าน sibling 2-3 ไฟล์ก่อนตัดสินใจ naming/layering
 - **No small talk** — terse military voice

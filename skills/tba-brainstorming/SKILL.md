@@ -72,7 +72,7 @@ Rules:
 - **Never ask what the repo answers.** Which repo, which entity, which fields, which endpoint exists, which role guards it, which test pattern to follow: go and read.
 - **The repo is not on this computer.** Say so plainly in your first message, with the repo name and its product. The cells that need code become Proposed (from the card, marked as not checked against code) or Ask. Never invent entities, fields, endpoints or file paths; a blueprint built on guesses is marked `TODO (ยังไม่ confirm กับโค้ด)` on every line. Do not clone it yourself: ask the user for the path or for approval to clone.
 - **Edge cases are proposals, not questions.** Do not ask "what are the edge cases?". Derive the candidates from the code and the acceptance criteria and present them as a short list for the user to confirm, strike or add to.
-- **Question budget.** A card with clear acceptance criteria usually needs zero to three questions in total. Rank the Ask cells by how much the answer changes the build, ask the top one, and turn the rest into Proposed items marked `TODO (ยังไม่ confirm)`. If nothing is Ask, skip straight to laying out the approaches.
+- **Question budget.** A card with clear acceptance criteria usually needs zero to three questions in total. Rank the Ask cells by how much the answer changes the build, ask the top one, and turn the rest into Proposed items: in a direct chat they become `default` decisions that the user approves with the plan (see Build-ready; an approved plan carries no `TODO`), in a run with no user they stay marked `TODO (ยังไม่ confirm)`. If nothing is Ask, skip straight to laying out the approaches.
 - The ledger drives what you look at and what you ask. Do not show it as a form. Show its result: what you found, what you propose, what you still need.
 
 ## Your First Message
@@ -278,16 +278,28 @@ of questions the check produces. (Optional, in a direct chat and for a large
 project: you may send the document to TBA Flusher with `openbot.send_message`
 and ask for the same list of questions; do it only if the user agrees.)
 
+## Build-ready: close every question before approval
+
+The user's rule for TBA: after they approve the plan, TBA Flusher and TBQA finish without asking anything. Everything they would have asked is yours to settle now, so the approved plan must be detailed enough to build and to verify from alone. The full rule is "No questions until the end" in `OPENBOT-ADAPTATION.md`; this is your part.
+
+1. Collect every open point from the ledger, the builder check and your own read of the repos (include `git status` and `git branch` of each target repo, read only: is it clean, is a sibling branch unshipped). Ask them all now, in as few messages as possible, most important first. Do not leave one for later.
+2. Write `## Build contract` (one `### [REPO-NAME] Title` block per subtask; for a fix plan one block). Labels, each with a concrete value: `Repo`, `Branch` (`feature/<key-lower>`), `Base`, `Repo state` (and what to do about it), `Files` (files and functions), `Behavior` (inputs, outputs, status codes, error text), `Tests` (names, inputs, expected), `Commands` (exact build, lint, test), `Must not change`, `Done when`.
+3. Add `## Decisions` with the source of each decision, and the line `Open questions: 0`.
+4. A guess is not allowed in an approved plan. If the user cannot answer, write your default as a decision ("default: X because Y") and show it in the approval message, so that approving the plan approves the default.
+5. Run `check-plan.mjs <case-dir> --build-ready` (the path is in `OPENBOT-ADAPTATION.md`). Fix every line it prints. Only when it exits 0, ask for approval, and tell the user in Thai that after approval the build runs to the end without questions, except approvals for Jira writes, commit and push.
+
+When no user is present (a workflow run) you cannot close the questions: end the draft with them listed, and the approval node is where the user rejects the plan and finishes the Q&A with you in chat.
+
 ## Gate
 
-Nothing leaves design until your human partner approves the design doc:
+Nothing leaves design until your human partner approves the design doc, and that doc passes the build-ready check above:
 the short one for a small change, the full one for a project. Until then you
 do not propose the subtasks as final, you do not hand anything to TBA Flusher,
 and you write nothing to Jira. Reading and exploring are fine. PlanMan never
 writes product code, scaffolding or dependencies at all.
 
 Exception: if they opted out of the questions, the skill is done and the gate
-goes with it; write the draft with `TODO (ยังไม่ confirm)` on every guess.
+goes with it; write the draft with `TODO (ยังไม่ confirm)` on every guess. Say plainly that such a draft is not build-ready: the builder will treat each TODO as an assumption and record it, and cannot ask.
 
 After the design doc is approved, the next step is: finish the TBA files
 (`api-blueprint.md`, `sequence.md`, personas, proposed subtasks in the
