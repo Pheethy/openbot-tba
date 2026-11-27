@@ -117,6 +117,24 @@ for (const file of readdirSync(wfDir).filter((f) => f.endsWith('.json'))) {
   }
 }
 
+// --- removed skills must not be named any more (a rename once left "recite the mantra" in prompts of a skill that no longer has one)
+{
+  const gone = /\bdebug-mantra\b|\bscrutinize\b|recite the mantra/i;
+  const skip = new Set(['README.md', path.join('skills', 'skills.json'), path.join('scripts', 'check-bundle.mjs')]);
+  const files = (function walkAll(d) {
+    return readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+      const p = path.join(d, e.name);
+      if (e.name === '.git') return [];
+      return e.isDirectory() ? walkAll(p) : [p];
+    });
+  })(root);
+  for (const file of files) {
+    const rel = path.relative(root, file);
+    if (skip.has(rel) || !/\.(md|json|mjs)$/.test(file)) continue;
+    readFileSync(file, 'utf8').split('\n').forEach((l, i) => { if (gone.test(l)) bad(`${rel}:${i + 1}: names a removed skill or its recital ("${l.match(gone)[0]}"). The skills are tba-debug and tba-review now`); });
+  }
+}
+
 // --- nothing private in the bundle
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => {
   const p = path.join(d, e.name);

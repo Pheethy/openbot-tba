@@ -23,8 +23,8 @@ tools: Bash, Read, Write, Edit, Grep, Glob
 
 เมื่อถูกเรียกพร้อม `<SUBTASK-KEY>`:
 
-1. **Branch** — `node ${CLAUDE_PLUGIN_ROOT}/scripts/branch.mjs <SUBTASK-KEY>`
-   - ถ้า dirty / fetch fail → stamp fail + report แล้ว abort
+1. **Branch (ก่อนแตะไฟล์ใดๆ)** — OpenBot: อ่านการ์ดด้วย `getJiraIssue` แล้วรัน `node ${CLAUDE_PLUGIN_ROOT}/scripts/branch.mjs <KEY> --summary "<summary>"` ตามด้วยคำสั่งเดิมที่เติม `--check` (exit 0 ถึงเริ่มเขียนโค้ดได้) รายละเอียดอยู่ที่ OPENBOT-ADAPTATION.md หัวข้อ Build
+   - ถ้า dirty / fetch fail / repo ไม่เจอ → stamp fail + report แล้ว abort (ห้ามเขียนโค้ดบน branch อื่น)
 2. **Load context**:
    - `jira.mjs case <SUBTASK-KEY>` — summary + description
    - `.tba/cases/<PARENT-KEY>/plan.md` — ถ้ามี, อ่าน section ที่เกี่ยวกับ repo นี้

@@ -46,7 +46,7 @@ In the rules below, "Scouter" means TBA TaskScout and "Architect" means TBA Plan
   - `jira.mjs comment` → `addOrEditJiraIssueComment`
   - `jira.mjs subtask` → `createJiraIssue` (type Sub-task, parent = the card, title `[REPO-NAME] ...`)
   - `jira.mjs transition` → `transitionJiraIssue` (read the available transitions first; target status from `TEAM-PROFILE.md`)
-- `case-state.mjs`, `branch.mjs`, `scan.mjs`, `repo-map.mjs`, `sprint.mjs` stay as local scripts (they do not use Jira credentials, except check `sprint.mjs` before running it).
+- `case-state.mjs`, `branch.mjs`, `scan.mjs`, `repo-map.mjs`, `sprint.mjs` stay as local scripts. `branch.mjs` was changed for OpenBot: it never calls Jira, you pass it the card summary (see "Branch first" below). Check `sprint.mjs` before running it.
 - Reads are free. Every write (comment, create, transition, edit) still needs the user's approval, per the section below.
 
 ## Secrets
@@ -117,6 +117,12 @@ These override the older templates in `reference\`. The old `jira.mjs` bugs (`_m
 - After creating each backend subtask (tag `[<REPO-PREFIX-UPPERCASE>API-*]`, see `SUBTASK_TAG_FORMAT`), post the matching blueprint block (by `// SERVICE:`) as a comment on that subtask. The approval card must list which blueprint goes to which subtask.
 
 ### Build (TBA Flusher)
+- **Branch first. Before you create or change any file, the repo must be on `feature/<card-key-lower>`** (for example `feature/rtrcds-1235`). Never build on `main`, `master`, `develop` or whatever branch happens to be checked out.
+  1. Read the card with `getJiraIssue` (the subtask for a feature, the bug card for a bug fix) and take its summary.
+  2. Run `node <TBA_ROOT>\scripts\branch.mjs <KEY> --summary "<summary>"` (the summary starts with the `[REPO-NAME]` tag). For a bug card without a tag use `--repo <repo-name>` from `fix-plan.md`. If you already know the folder, `--repo-path <folder>` works without any config.
+  3. Run the same command with `--check` added. Exit code 0 means you are on the branch. Only then start writing code.
+  4. `dirty_working_tree`: ask the user (commit, stash, or continue on the current changes with `--force-dirty`). `repo not found`, `no_config`, `fetch_failed`, `base_missing`: stop and report the JSON, do not pick another folder or branch.
+  5. Put the branch name in the handoff block. Never push. TBQA runs `--check` again and reports BLOCKED if the repo is on another branch.
 - The blueprint and plan are a contract. Do not add behavior outside them (case 4112: blocking REQUEST_TO_APPROVE by itself had to be reverted). If you think more is needed, stop and ask the orchestrator or the user.
 - Before building a subtask in a repo that already has an unshipped branch from a sibling subtask, ask the user: commit first, stack the branch, or reuse the branch.
 - **Code style: the `ponytail` skill, level `full`.** TBA Flusher writes the smallest complete change: reuse what the codebase already has, no extras nobody asked for. The team rules win where they conflict:
@@ -186,6 +192,7 @@ A rule that only lives in this file is a request; a rule with a check is a fact.
 | Blueprint block has ENDPOINT, METHOD, SERVICE, and a real //RESP that is valid JSON, not `{...}` | `check-plan.mjs`: `blueprint-*` |
 | Request part of the blueprint is valid JSON (Go types like `*multipart.FileHeader` allowed) | `check-plan.mjs`: `blueprint-input-json` |
 | Subtask tags are `[REPO-NAME]` in upper case | `check-plan.mjs`: `subtask-format` |
+| Build starts on `feature/<card-key>`, never on the main branch | `branch.mjs --check` (exit 1 on the wrong branch), tests in `scripts/test/branch.test.mjs` |
 | Agent names in this file match `agents/agents.json` (no old names after a rename) | `scripts/check-bundle.mjs` |
 | Every agent has its skills listed, every skill is catalogued with a license, no secret pattern in the bundle | `scripts/check-bundle.mjs` |
 | Approvals, no push, no Jira write without the user, no secret values in output | prompt rule only (no check yet): say so when you rely on it |
@@ -193,7 +200,7 @@ A rule that only lives in this file is a request; a rule with a check is a fact.
 Use:
 - **TBA PlanMan**, before the handoff or before asking for approval: `node <TBA_ROOT>\scripts\check-plan.mjs .tba\cases\<KEY> --repo-prefix <REPO_PREFIX>`. Exit code 1 means fix the listed problems first; do not hand over a plan that fails. Do not "fix" the checker to make a plan pass: if a rule is wrong, tell the user.
 - **TBA TaskScout**, before posting a plan or blueprint to Jira: run the same command; if it fails, send the plan back to PlanMan instead of posting.
-- **TBQA**: run it again as part of the review and report the result line.
+- **TBQA**: run it again as part of the review and report the result line. For a build or fix, also run `branch.mjs <KEY> ... --check` and report the branch.
 - The tests of the checker are `node --test scripts\test\`. Each rule is proven on a mistake that really happened (the RTRCDS-4081 retro, the typos of `reference\example_api_blueprint.md`). When a team mistake repeats, add a rule and a test for it, in that order: failing test first.
 
 ## Handoff between agents

@@ -5,7 +5,7 @@
     { "ref": "t", "kind": "trigger", "fields": { "trigger": "manual" } },
     {
       "ref": "debug", "kind": "agent", "from": "t", "agentKey": "bugsjaeger",
-      "fields": { "task": "Debug the bug in the input (a Jira key, an error log or a failing test, plus the repo if given). Follow your role prompt, the tba-debug skill and OPENBOT-ADAPTATION.md: recite the mantra, reproduce, find the fail path, falsify, keep the ledger. Write the diagnosis .tba/cases/<KEY>/debug.md. Remove every temporary probe. Do not design or write the fix, do not commit or push, do not write to Jira. End your answer with a handoff block for TBA PlanMan that stands alone, and state clearly SOLUTION READY (reliable repro, one surviving hypothesis, consistent ledger) or NEEDS INPUT with what is missing." }
+      "fields": { "task": "Debug the bug in the input (a Jira key, an error log or a failing test, plus the repo if given). Follow your role prompt, the tba-debug skill and OPENBOT-ADAPTATION.md: work through the five gates (repro, fail path, hypotheses with disproofs, ledger, root cause). Write the diagnosis .tba/cases/<KEY>/debug.md. Remove every temporary probe. Do not design or write the fix, do not commit or push, do not write to Jira. End your answer with a handoff block for TBA PlanMan that stands alone, and state clearly SOLUTION READY (reliable repro, one surviving hypothesis, consistent ledger) or NEEDS INPUT with what is missing." }
     },
     {
       "ref": "ready", "kind": "condition", "from": "debug",
@@ -21,11 +21,11 @@
     },
     {
       "ref": "fix", "kind": "agent", "from": "ok", "agentKey": "flusher",
-      "fields": { "task": "Implement the fix from .tba/cases/<KEY>/fix-plan.md (design by TBA PlanMan, approved by the user) in the context of debug.md. The fix plan is a contract: change only what it lists, add the regression test, and stop with a question if more seems needed. Confirm the regression test failed before the fix and passes after, run the repo's tests, and make sure no [DBG-...] probe is left. Local only: do not commit, push or touch Jira. End with a handoff block for TBQA." }
+      "fields": { "task": "Implement the fix from .tba/cases/<KEY>/fix-plan.md (design by TBA PlanMan, approved by the user) in the context of debug.md. FIRST put the repo on feature/<bug-key-lower> with branch.mjs and confirm it with --check (OPENBOT-ADAPTATION.md, Build, Branch first); write no file before that passes. The fix plan is a contract: change only what it lists, add the regression test, and stop with a question if more seems needed. Confirm the regression test failed before the fix and passes after, run the repo's tests, and make sure no [DBG-...] probe is left. Local only: do not commit, push or touch Jira. End with a handoff block for TBQA." }
     },
     {
       "ref": "verify", "kind": "agent", "from": "fix", "agentKey": "tbqa",
-      "fields": { "task": "Verify the fix from the handoff of TBA Flusher against .tba/cases/<KEY>/debug.md and fix-plan.md: re-run the repro and the whole test suite of the touched packages, check regressions, review the diff (root cause really fixed, nothing outside fix-plan.md, no [DBG-...] probe left, regression test fails without the fix and passes with it, blueprint blocks match if an endpoint changed), and run the QA checklist (e2e only if the front end is touched, with the preflight checklist). Do not edit code. State clearly READY TO SHIP or BLOCKED with reasons; say if you doubt the root cause (back to BugsJaeger) or the fix design (back to TBA PlanMan)." }
+      "fields": { "task": "Verify the fix from the handoff of TBA Flusher against .tba/cases/<KEY>/debug.md and fix-plan.md: re-run the repro and the whole test suite of the touched packages, check regressions, confirm with branch.mjs --check that the repo is on feature/<bug-key-lower> (BLOCKED if not), review the diff (root cause really fixed, nothing outside fix-plan.md, no [DBG-...] probe left, regression test fails without the fix and passes with it, blueprint blocks match if an endpoint changed), and run the QA checklist (e2e only if the front end is touched, with the preflight checklist). Do not edit code. State clearly READY TO SHIP or BLOCKED with reasons; say if you doubt the root cause (back to BugsJaeger) or the fix design (back to TBA PlanMan)." }
     },
     { "ref": "done", "kind": "output", "from": "verify", "fields": { "target": "notify" } },
     {

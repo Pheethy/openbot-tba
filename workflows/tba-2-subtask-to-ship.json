@@ -5,11 +5,11 @@
     { "ref": "t", "kind": "trigger", "fields": { "trigger": "manual" } },
     {
       "ref": "build", "kind": "agent", "from": "t", "agentKey": "flusher",
-      "fields": { "task": "Implement the Jira subtask whose key is in the input (parent case state in .tba/cases/<PARENT>/plan.md and api-blueprint.md). Follow your role prompt and OPENBOT-ADAPTATION.md. The blueprint and plan are a contract: add nothing outside them, and stop with a question if more seems needed. If a sibling subtask branch in the same repo is unshipped, report that and ask which branch strategy to use before building. Code plus unit tests, verify locally. Do not commit, push or touch Jira. End with the handoff block." }
+      "fields": { "task": "Implement the Jira subtask whose key is in the input (parent case state in .tba/cases/<PARENT>/plan.md and api-blueprint.md). Follow your role prompt and OPENBOT-ADAPTATION.md. FIRST put the repo on feature/<key-lower> with branch.mjs and confirm it with --check (section Build, Branch first); write no file before that passes. The blueprint and plan are a contract: add nothing outside them, and stop with a question if more seems needed. If a sibling subtask branch in the same repo is unshipped, report that and ask which branch strategy to use before building. Code plus unit tests, verify locally. Do not commit, push or touch Jira. End with the handoff block." }
     },
     {
       "ref": "audit", "kind": "agent", "from": "build", "agentKey": "tbqa",
-      "fields": { "task": "Audit the subtask from the Field Agent handoff: re-run tests, check regressions, review the diff, and diff the blueprint against the implementation (endpoint, method, status code, response fields). For a front-end subtask, report the e2e preflight checklist from OPENBOT-ADAPTATION.md, then generate specs and smoke-run them only if the preflight allows. Do not edit code. State clearly READY TO SHIP or BLOCKED with reasons." }
+      "fields": { "task": "Audit the subtask from the Field Agent handoff: re-run tests, check regressions, review the diff, confirm with branch.mjs --check that the repo is on feature/<key-lower> (BLOCKED if not), and diff the blueprint against the implementation (endpoint, method, status code, response fields). For a front-end subtask, report the e2e preflight checklist from OPENBOT-ADAPTATION.md, then generate specs and smoke-run them only if the preflight allows. Do not edit code. State clearly READY TO SHIP or BLOCKED with reasons." }
     },
     {
       "ref": "pass", "kind": "condition", "from": "audit",
