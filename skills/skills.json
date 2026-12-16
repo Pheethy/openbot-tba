@@ -45,6 +45,15 @@
       "license": "Original to this bundle. The pstack ideas are MIT, Copyright (c) 2026 Lauren Tan (text in skills/tba-review/references/pstack-LICENSE.txt)",
       "testedRevision": 1,
       "licenseStatus": "verified"
+    },
+    {
+      "name": "tba-branch",
+      "path": "skills/tba-branch",
+      "purpose": "Branch first for TBA Flusher: create feature/<key-lower> with branch.mjs, prove it with --check, handle dirty trees, fetch failures and custom names. Branches only, never a git worktree.",
+      "source": "original text written for this bundle, from the team's real build runs (a local skill 'Team branch creation', made generic and aligned with the no-worktree rule)",
+      "license": "Original to this bundle",
+      "testedRevision": 1,
+      "licenseStatus": "verified"
     }
   ]
 }

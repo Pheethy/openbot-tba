@@ -8,26 +8,26 @@
 |---|---|
 | **เอเจนต์ 5 ตัว** | `TBA TaskScout` (รับการ์ดจาก Jira แล้วแยกประเภท: Bug → BugsJaeger, Feature → PlanMan), `TBA PlanMan` (ออกแบบ + API blueprint + sequence diagram), `TBA Flusher` (เขียนโค้ด + unit test), `TBA BugsJaeger` (debug หา root cause แล้วส่งให้ PlanMan ออกแบบวิธีแก้), `TBQA` (ตรวจ + e2e) |
 | **Workflow 3 ตัว** | `TBA 1` card → (Bug: debug → fix | Feature: design → subtasks), `TBA 2` subtask → implement → audit → ship, `TBA 3` bug → debug → design fix → approve → fix → verify (BugsJaeger → PlanMan → คุณอนุมัติ → Flusher → TBQA) |
-| **สกิล** | `caveman` ให้ทุกตัวพูดสั้นตรงประเด็น (ภาษาไทย ศัพท์เทคนิคอังกฤษ), `tba-debug` วินัย debug 4 ข้อให้ BugsJaeger, `tba-review` รีวิวโค้ดมุมคนนอกให้ TBQA (ห้ามเผย secret, ถามคุณก่อนแก้), `ponytail` โหมดเขียนโค้ดเปลี่ยนน้อยที่สุดที่แก้ครบให้ Flusher, `tba-brainstorming` วิธีคุยออกแบบให้ PlanMan (ดัดแปลงจาก [obra/superpowers](https://github.com/obra/superpowers) MIT) |
+| **สกิล** | `caveman` ให้ทุกตัวพูดสั้นตรงประเด็น (ภาษาไทย ศัพท์เทคนิคอังกฤษ), `tba-debug` วินัย debug 4 ข้อให้ BugsJaeger, `tba-review` รีวิวโค้ดมุมคนนอกให้ TBQA (ห้ามเผย secret, ถามคุณก่อนแก้), `ponytail` โหมดเขียนโค้ดเปลี่ยนน้อยที่สุดที่แก้ครบให้ Flusher, `tba-branch` ขั้นตอนสร้าง branch ก่อนแก้โค้ดให้ Flusher (ใช้ branch เท่านั้น ห้าม git worktree), `tba-brainstorming` วิธีคุยออกแบบให้ PlanMan (ดัดแปลงจาก [obra/superpowers](https://github.com/obra/superpowers) MIT) |
 | **กฎทีม** | `tba/OPENBOT-ADAPTATION.md` (ใช้ Atlassian MCP แทน token, convention ของทีม, จุดขออนุมัติ) |
 
 ## เอเจนต์ × สกิล
 
 เอเจนต์แต่ละตัว **ต้องมี** สกิลตามตารางนี้ (แหล่งความจริงคือฟิลด์ `skills` ใน `agents/agents.json`) ตอนติดตั้ง เอเจนต์จะติดตั้งให้ครบแล้วตรวจกลับว่าไม่ขาดไม่เกิน
 
-| เอเจนต์ | บทบาท | `caveman` | `tba-brainstorming` | `ponytail` | `tba-debug` | `tba-review` |
-|---|---|---|---|---|---|---|
-| `TBA TaskScout` | รับการ์ด แยก Bug / Feature | ✓ | — | — | — | — |
-| `TBA PlanMan` | ออกแบบ / ออกแบบวิธีแก้ | ✓ | ✓ | — | — | — |
-| `TBA Flusher` | เขียนโค้ด + test | ✓ | — | ✓ | — | — |
-| `TBA BugsJaeger` | หาสาเหตุบั๊ก | ✓ | — | — | ✓ | — |
-| `TBQA` | ตรวจ + review + e2e | ✓ | — | — | — | ✓ |
+| เอเจนต์ | บทบาท | `caveman` | `tba-brainstorming` | `ponytail` | `tba-branch` | `tba-debug` | `tba-review` |
+|---|---|---|---|---|---|---|---|
+| `TBA TaskScout` | รับการ์ด แยก Bug / Feature | ✓ | — | — | — | — | — |
+| `TBA PlanMan` | ออกแบบ / ออกแบบวิธีแก้ | ✓ | ✓ | — | — | — | — |
+| `TBA Flusher` | เขียนโค้ด + test | ✓ | — | ✓ | ✓ | — | — |
+| `TBA BugsJaeger` | หาสาเหตุบั๊ก | ✓ | — | — | — | ✓ | — |
+| `TBQA` | ตรวจ + review + e2e | ✓ | — | — | — | — | ✓ |
 
 - สกิลอยู่ใน `skills/` พร้อมที่มา ผู้เขียน และ license ใน `skills/skills.json` สถานะ license ที่ตรวจแล้ว (2026-11-24):
   - `caveman`: **Apache-2.0** (Julius Brussee) แนบ LICENSE และ NOTICE ไว้ใน `skills/caveman/references/` ชื่อ "Caveman" เป็นเครื่องหมายการค้าของผู้เขียน repo นี้ไม่ได้เกี่ยวข้องหรือได้รับการรับรองจากเขา
   - `tba-brainstorming`: ดัดแปลงจาก obra/superpowers **MIT** (Jesse Vincent) แนบ license ไว้
   - `ponytail`: ระบุ MIT ในไฟล์เอง ไม่มีชื่อผู้เขียน (ตรวจที่มาไม่ได้)
-  - `tba-debug`, `tba-review`: เขียนใหม่เองสำหรับชุดนี้ (แทน debug-mantra / scrutinize เดิมที่ไม่มี license) ยืมแนวคิดจาก pstack ที่เป็น **MIT** แนบ license ไว้ใน `references/`
+  - `tba-branch`: เขียนใหม่เองจากการใช้งานจริงของทีม`n  - `tba-debug`, `tba-review`: เขียนใหม่เองสำหรับชุดนี้ (แทน debug-mantra / scrutinize เดิมที่ไม่มี license) ยืมแนวคิดจาก pstack ที่เป็น **MIT** แนบ license ไว้ใน `references/`
 - ก่อนเปิด repo เป็น Public รัน `node scripts/check-bundle.mjs --public` สคริปต์จะล้มถ้ายังมีสกิลที่ไม่มี license
 - เพิ่มหรือเปลี่ยนสกิลของเอเจนต์: แก้ `agents/agents.json`, ใส่โฟลเดอร์สกิลใน `skills/`, เพิ่มแถวใน `skills/skills.json` แล้วรัน `node scripts/check-bundle.mjs` (ตรวจว่าสกิล เอเจนต์ และ workflow สอดคล้องกัน, description ไม่เกิน 500 ตัวอักษร, ไม่มี token หรือพาธเครื่อง, ชื่อเอเจนต์ในกฎไม่ตกค้างชื่อเก่า และรันชุดทดสอบของ `check-plan`)
 - ตรวจแผนก่อนส่งต่อ/โพสต์ Jira: `node tba/scripts/check-plan.mjs .tba/cases/<KEY>` (sequence diagram, mermaid, API blueprint, tag subtask) ตารางกฎ ↔ ตัวตรวจอยู่ใน `tba/OPENBOT-ADAPTATION.md` หัวข้อ "Rules and what enforces them" ไอเดียมาจาก pstack-correct: กฎที่มีแค่ข้อความ agent ข้ามได้ กฎที่มีตัวตรวจต้องผ่าน

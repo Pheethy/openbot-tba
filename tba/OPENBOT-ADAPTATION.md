@@ -152,6 +152,8 @@ When the design is finished, the card gets ONE short summary comment that a pers
   3. Run the same command with `--check` added. Exit code 0 means you are on the branch. Only then start writing code.
   4. `dirty_working_tree`: the Build contract (`Repo state:`) already says what to do; do not ask. Use `--force-dirty` only when the contract says to continue on the current changes. If the real state differs from the contract, or `repo not found`, `no_config`, `fetch_failed`, `base_missing` come back, it is a hard stop (see "No questions until the end"): report the JSON, do not pick another folder or branch.
   5. Put the branch name in the handoff block. Never push. TBQA runs `--check` again and reports BLOCKED if the repo is on another branch.
+  The `tba-branch` skill has the full procedure (dirty tree, fetch failure, custom branch name).
+- **Branches only. No `git worktree`, no extra checkout folders, ever** (team rule). Work in the repo's own folder: create the branch there (`git switch -c feature/<key-lower> origin/<base>`, or let `branch.mjs` do it). Do not run `git worktree add`, do not copy the repo to another folder, do not use a junction for `node_modules`. If the checkout is dirty with someone else's work, that is a `Repo state:` case: commit first, stack on the current branch or reuse it as the contract says. When the contract does not cover it, it is a hard stop; never get around it with a worktree. Applies to all TBA agents (design plans too).
 - The blueprint and plan are a contract. Do not add behavior outside them (case 4112: blocking REQUEST_TO_APPROVE by itself had to be reverted). If you think more is needed, do not add it and do not ask: finish what the plan says and list the idea in the handoff under `Suggested follow-up`.
 - A repo that already has an unshipped branch from a sibling subtask: the Build contract (`Repo state:`) says whether to commit first, stack the branch or reuse it. Follow it; do not ask.
 - **Code style: the `ponytail` skill, level `full`.** TBA Flusher writes the smallest complete change: reuse what the codebase already has, no extras nobody asked for. The team rules win where they conflict:
@@ -219,7 +221,7 @@ The user wants one thing: after they approve a plan, TBA Flusher and TBQA finish
 - Ask everything in the design phase: all open questions in as few messages as possible, most important first. Do not ask what you can look up: read the repos, and run `git status` and `git branch` (read only) to learn the state of each repo.
 - Write `## Build contract` in `plan.md` (one `### [REPO-NAME] Title` block per proposed subtask) or in `fix-plan.md` (one block for the fix). Every label gets a concrete value:
   - `Repo:` folder name. `Branch:` `feature/<key-lower>`. `Base:` the base branch.
-  - `Repo state:` clean or not, any unshipped sibling branch, and what to do about it (stack, reuse, commit first). The user decides this now, not Flusher later.
+  - `Repo state:` clean or not, any unshipped sibling branch, and what to do about it (stack, reuse, commit first). The user decides this now, not Flusher later. Never plan a `git worktree` or a second checkout folder; the team uses branches only (see "Build").
   - `Files:` files and functions to create or change. `Behavior:` inputs, outputs, status codes, error text.
   - `Tests:` test names, inputs and expected results. `Commands:` the exact build, lint and test commands.
   - `Must not change:` what stays as it is. `Done when:` what TBQA will check.
